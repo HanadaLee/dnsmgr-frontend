@@ -52,7 +52,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -73,6 +73,14 @@ type OrderForm = {
   keyOptions: { RSA: number[]; ECC: number[] };
   defaults: { mode: "managed"; keyType: "RSA"; keySize: number };
 };
+const fallbackKeyOptions: OrderForm["keyOptions"] = { RSA: [2048, 3072], ECC: [384] };
+const fallbackOrderDefaults: OrderForm["defaults"] = { mode: "managed", keyType: "RSA", keySize: 3072 };
+
+function defaultOrderKeySize(form: OrderForm | undefined, keyType: keyof OrderForm["keyOptions"]) {
+  const defaults = form?.defaults ?? fallbackOrderDefaults;
+  const options = (form?.keyOptions ?? fallbackKeyOptions)[keyType];
+  return String(keyType === defaults.keyType && options.includes(defaults.keySize) ? defaults.keySize : options[0] ?? "");
+}
 type OrderAction = {
   id: number;
   action: "reset" | "revoke" | "process" | "renew";
@@ -722,7 +730,7 @@ function OrderEditor({
   const [mode, setMode] = useState<"managed" | "manual">("managed");
   const [accountId, setAccountId] = useState("");
   const [keyType, setKeyType] = useState<"RSA" | "ECC">("RSA");
-  const [keySize, setKeySize] = useState("2048");
+  const [keySize, setKeySize] = useState(String(fallbackOrderDefaults.keySize));
   const [domains, setDomains] = useState("");
   const [certificate, setCertificate] = useState("");
   const [privateKey, setPrivateKey] = useState("");
@@ -753,10 +761,11 @@ function OrderEditor({
   });
   useEffect(() => {
     if (!open || order) return;
-    setMode("managed");
+    const defaults = form?.defaults ?? fallbackOrderDefaults;
+    setMode(defaults.mode);
     setAccountId(String(form?.accounts[0]?.id ?? ""));
-    setKeyType("RSA");
-    setKeySize(String(form?.keyOptions.RSA[0] ?? 2048));
+    setKeyType(defaults.keyType);
+    setKeySize(defaultOrderKeySize(form, defaults.keyType));
     setDomains("");
     setCertificate("");
     setPrivateKey("");
@@ -771,9 +780,8 @@ function OrderEditor({
     setCertificate(detail.data.certificate ?? "");
     setPrivateKey(detail.data.privateKey ?? "");
   }, [detail.data, open]);
-  const sizes =
-    form?.keyOptions[keyType] ??
-    (keyType === "RSA" ? [2048, 3072] : [256, 384]);
+  const sizes = (form?.keyOptions ?? fallbackKeyOptions)[keyType];
+  const validKeySize = sizes.includes(Number(keySize));
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={trigger} />
@@ -781,6 +789,7 @@ function OrderEditor({
         <form
           onSubmit={(event) => {
             event.preventDefault();
+            if (mode === "managed" && !validKeySize) return;
             const payload =
               mode === "managed"
                 ? {
@@ -869,12 +878,7 @@ function OrderEditor({
                           onValueChange={(value) => {
                             const next = value === "ECC" ? "ECC" : "RSA";
                             setKeyType(next);
-                            setKeySize(
-                              String(
-                                form?.keyOptions[next][0] ??
-                                  (next === "RSA" ? 2048 : 256),
-                              ),
-                            );
+                            setKeySize(defaultOrderKeySize(form, next));
                           }}
                         >
                           <SelectTrigger className="w-full">
@@ -888,18 +892,18 @@ function OrderEditor({
                           </SelectContent>
                         </Select>
                       </Field>
-                      <Field>
-                        <FieldLabel>密钥长度</FieldLabel>
+                      <Field data-invalid={!validKeySize || undefined}>
+                        <FieldLabel htmlFor="order-key-size">密钥长度</FieldLabel>
                         <Select
                           items={sizes.map((size) => ({
                             value: String(size),
                             label: String(size),
                           }))}
-                          value={keySize}
+                          value={validKeySize ? keySize : null}
                           onValueChange={(value) => setKeySize(value ?? "")}
                         >
-                          <SelectTrigger className="w-full">
-                            <SelectValue />
+                          <SelectTrigger id="order-key-size" aria-invalid={!validKeySize || undefined} className="w-full">
+                            <SelectValue placeholder="选择密钥长度" />
                           </SelectTrigger>
                           <SelectContent>
                             <SelectGroup>
@@ -911,6 +915,9 @@ function OrderEditor({
                             </SelectGroup>
                           </SelectContent>
                         </Select>
+                        {!validKeySize && keySize ? (
+                          <FieldDescription>当前长度为 {keySize}，请选择支持的长度。</FieldDescription>
+                        ) : null}
                       </Field>
                     </div>
                     <Field>
@@ -984,7 +991,7 @@ function OrderEditor({
             >
               取消
             </Button>
-            <Button type="submit" disabled={save.isPending}>
+            <Button type="submit" disabled={save.isPending || (mode === "managed" && !validKeySize)}>
               {save.isPending ? <Spinner data-icon="inline-start" /> : null}保存
             </Button>
           </DialogFooter>
