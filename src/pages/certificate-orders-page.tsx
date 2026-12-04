@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CopyIcon,
   DownloadIcon,
@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@/api/client";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut, errorMessage } from "@/api/client";
 import type {
   CertificateArtifacts,
   CertificateOrderDetail,
@@ -32,6 +32,7 @@ import { LoadingTable } from "@/components/loading-table";
 import { PageHeader } from "@/components/page-header";
 import { QueryError } from "@/components/query-error";
 import { StatusBadge } from "@/components/status-badge";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -101,7 +102,16 @@ const failureLabels: Record<string, string> = {
   issue: "签发证书失败",
 };
 
+function canProcessOrder(order: CertificateOrderSummary) {
+  return order.mode === "managed" && !order.processing && order.status !== "issued" && order.status !== "revoked";
+}
+
+function requestOrderProcessing(id: number, reset: boolean) {
+  return apiPost<DataResponse<OperationResult>>(`/api/web/v1/certificate-orders/${id}/process`, { reset });
+}
+
 export function CertificateOrdersPage() {
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
@@ -177,12 +187,9 @@ export function CertificateOrdersPage() {
   });
   const action = useApiMutation<OrderAction, DataResponse<OperationResult>>({
     mutationFn: ({ id, action: operation }) =>
-      apiPost(
-        `/api/web/v1/certificate-orders/${id}/${operation === "renew" ? "process" : operation}`,
-        operation === "process" || operation === "renew"
-          ? { reset: operation === "renew" }
-          : {},
-      ),
+      operation === "process" || operation === "renew"
+        ? requestOrderProcessing(id, operation === "renew")
+        : apiPost(`/api/web/v1/certificate-orders/${id}/${operation}`, {}),
     successMessage: (result, variables) =>
       result.message ?? (variables.action === "process"
         ? "证书流程已完成"
@@ -205,6 +212,31 @@ export function CertificateOrdersPage() {
     invalidate: [...invalidate],
     onSuccess: () => setSelected(new Set()),
   });
+  const batchProcess = useMutation({
+    mutationFn: async (ids: number[]) => {
+      const processed = new Set<string>();
+      const unconfirmed: { id: number; message: string }[] = [];
+      // The legacy action can run synchronously and write DNS challenges. Avoid a burst of CA requests.
+      for (const id of ids) {
+        try {
+          await requestOrderProcessing(id, false);
+          processed.add(String(id));
+        } catch (error) {
+          unconfirmed.push({ id, message: errorMessage(error) });
+        }
+      }
+      return { processed, unconfirmed };
+    },
+    onSuccess: async ({ processed }) => {
+      setSelected((previous) => new Set([...previous].filter((id) => !processed.has(id))));
+      await Promise.all(invalidate.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    },
+  });
+  const processableIds = (orders.data?.data ?? [])
+    .filter((order) => selected.has(String(order.id)) && canProcessOrder(order))
+    .map((order) => order.id);
+  const skippedCount = selected.size - processableIds.length;
+  const batchBusy = batch.isPending || batchProcess.isPending;
   const columns: DataColumn<CertificateOrderSummary>[] = [
     {
       key: "domains",
@@ -296,6 +328,7 @@ export function CertificateOrdersPage() {
           form={form.data}
           remove={remove}
           action={action}
+          batchProcessing={batchProcess.isPending}
         />
       ),
     },
@@ -520,9 +553,23 @@ export function CertificateOrdersPage() {
           {selected.size ? (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 p-3">
               <span className="mr-auto text-sm">已选择 {selected.size} 项</span>
+              <ConfirmAction
+                trigger={
+                  <Button size="sm" variant="outline" disabled={batchBusy || action.isPending || !processableIds.length}>
+                    {batchProcess.isPending ? <Spinner data-icon="inline-start" /> : <PlayIcon data-icon="inline-start" />}
+                    {batchProcess.isPending ? "正在批量处理" : "立即处理"}
+                  </Button>
+                }
+                title="立即处理所选证书订单？"
+                description={`将依次处理 ${processableIds.length} 个托管订单，不会重置或续签。${skippedCount ? `其余 ${skippedCount} 项不符合条件，将跳过。` : ""}`}
+                confirmLabel="开始处理"
+                pending={batchBusy}
+                onConfirm={() => batchProcess.mutate(processableIds)}
+              />
               <Button
                 size="sm"
                 variant="outline"
+                disabled={batchBusy}
                 onClick={() => batch.mutate("enable")}
               >
                 开启续签
@@ -530,6 +577,7 @@ export function CertificateOrdersPage() {
               <Button
                 size="sm"
                 variant="outline"
+                disabled={batchBusy}
                 onClick={() => batch.mutate("disable")}
               >
                 关闭续签
@@ -537,23 +585,36 @@ export function CertificateOrdersPage() {
               <Button
                 size="sm"
                 variant="outline"
+                disabled={batchBusy}
                 onClick={() => batch.mutate("reset")}
               >
                 重置
               </Button>
               <ConfirmAction
                 trigger={
-                  <Button size="sm" variant="destructive">
+                  <Button size="sm" variant="destructive" disabled={batchBusy}>
                     删除
                   </Button>
                 }
                 title="删除所选证书订单？"
                 description="被部署任务引用的订单无法删除。"
                 destructive
-                pending={batch.isPending}
+                pending={batchBusy}
                 onConfirm={() => batch.mutate("delete")}
               />
             </div>
+          ) : null}
+          {batchProcess.isPending ? (
+            <Alert role="status"><AlertTitle>正在依次处理 {batchProcess.variables.length} 项，请保持页面打开。</AlertTitle></Alert>
+          ) : batchProcess.data ? (
+            <Alert variant={batchProcess.data.unconfirmed.length ? "destructive" : "default"}>
+              <AlertTitle>已处理 {batchProcess.data.processed.size} 项，失败或未确认 {batchProcess.data.unconfirmed.length} 项</AlertTitle>
+              {batchProcess.data.unconfirmed.length ? (
+                <AlertDescription>
+                  <ul>{batchProcess.data.unconfirmed.map(({ id, message }) => <li key={id}>订单 #{id}：{message}</li>)}</ul>
+                </AlertDescription>
+              ) : null}
+            </Alert>
           ) : null}
           {form.isError ? (
             <QueryError error={form.error} retry={() => void form.refetch()} />
@@ -595,6 +656,7 @@ function OrderActions({
   form,
   remove,
   action,
+  batchProcessing,
 }: {
   order: CertificateOrderSummary;
   form?: OrderForm;
@@ -604,6 +666,7 @@ function OrderActions({
   action: ReturnType<
     typeof useApiMutation<OrderAction, DataResponse<OperationResult>>
   >;
+  batchProcessing: boolean;
 }) {
   const pendingAction = action.isPending && action.variables?.id === order.id
     ? action.variables.action
@@ -615,6 +678,7 @@ function OrderActions({
           <Button
             size="icon-sm"
             variant="ghost"
+            disabled={batchProcessing}
             aria-label={pendingAction ? `订单 ${order.id} 正在处理` : `管理订单 ${order.id}`}
             aria-busy={Boolean(pendingAction)}
           />
@@ -637,7 +701,7 @@ function OrderActions({
           {order.mode === "managed" ? (
             order.status === "issued" || order.status === "revoked" ? (
               <DropdownMenuItem
-                disabled={action.isPending}
+                disabled={action.isPending || order.processing}
                 onClick={() => action.mutate({ id: order.id, action: "renew" })}
               >
                 {pendingAction === "renew" ? <Spinner /> : <RotateCcwIcon />}
@@ -645,7 +709,7 @@ function OrderActions({
               </DropdownMenuItem>
             ) : (
               <DropdownMenuItem
-                disabled={action.isPending}
+                disabled={action.isPending || !canProcessOrder(order)}
                 onClick={() => action.mutate({ id: order.id, action: "process" })}
               >
                 {pendingAction === "process" ? <Spinner /> : <PlayIcon />}
