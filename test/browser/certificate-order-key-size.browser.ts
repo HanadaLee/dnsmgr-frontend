@@ -12,7 +12,8 @@ test('defaults to RSA 3072, offers only ECC 384 and requires replacing an old EC
       upstream: { configuredVersion: '1051', adapter: 'v1051' },
     } } })
     if (path.endsWith('/certificate-orders/form')) return route.fulfill({ json: { code: 'OK', data: {
-      accounts: [{ id: 3, type: 'acme', label: 'ACME' }], keyOptions: { RSA: [2048, 3072], ECC: [384] },
+      accounts: [{ id: 3, type: 'acme', label: 'ACME' }, { id: 4, type: 'tencent', label: 'Tencent', keyOptions: { RSA: [2048], ECC: [256] } },
+        { id: 5, type: 'customacme', label: 'Other CA', keyOptions: { RSA: [2048, 4096], ECC: [384] } }], keyOptions: { RSA: [2048, 3072, 4096], ECC: [384] },
       defaults: { mode: 'managed', keyType: 'RSA', keySize: 3072 },
     } } })
     if (path.endsWith('/certificate-orders/12') && route.request().method() === 'PUT') {
@@ -29,6 +30,25 @@ test('defaults to RSA 3072, offers only ECC 384 and requires replacing an old EC
   await page.getByRole('button', { name: '新建订单', exact: true }).click()
   let editor = page.getByRole('dialog', { name: '新建证书订单', exact: true })
   let size = editor.getByRole('combobox', { name: '密钥长度' })
+  await expect(size).toContainText('3072')
+  await size.press('ArrowDown')
+  await expect(page.getByRole('option')).toHaveText(['2048', '3072', '4096'])
+  await page.getByRole('option', { name: '4096', exact: true }).click()
+  await expect(size).toContainText('4096')
+  const account = editor.getByRole('combobox').nth(1)
+  await account.press('ArrowDown')
+  await page.getByRole('option', { name: 'Tencent' }).click()
+  await expect(size).toContainText('2048')
+  await editor.getByRole('combobox').nth(2).press('ArrowDown')
+  await page.getByRole('option', { name: 'ECC', exact: true }).click()
+  await expect(size).toContainText('256')
+  await editor.getByRole('combobox').nth(2).press('ArrowDown')
+  await page.getByRole('option', { name: 'RSA', exact: true }).click()
+  await account.press('ArrowDown')
+  await page.getByRole('option', { name: 'Other CA' }).click()
+  await expect(size).toContainText('4096')
+  await account.press('ArrowDown')
+  await page.getByRole('option', { name: 'ACME' }).click()
   await expect(size).toContainText('3072')
   const algorithm = editor.getByRole('combobox').nth(2)
   await algorithm.press('ArrowDown')

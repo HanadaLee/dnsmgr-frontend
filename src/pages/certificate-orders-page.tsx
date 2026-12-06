@@ -70,17 +70,23 @@ import { useApiMutation } from "@/hooks/use-api-mutation";
 import { formatDateTime, splitLines } from "@/lib/format";
 
 type OrderForm = {
-  accounts: Array<{ id: number; label: string; type: string }>;
+  accounts: Array<{ id: number; label: string; type: string; keyOptions?: OrderForm["keyOptions"] }>;
   keyOptions: { RSA: number[]; ECC: number[] };
   defaults: { mode: "managed"; keyType: "RSA"; keySize: number };
 };
-const fallbackKeyOptions: OrderForm["keyOptions"] = { RSA: [2048, 3072], ECC: [384] };
+const fallbackKeyOptions: OrderForm["keyOptions"] = { RSA: [2048, 3072, 4096], ECC: [384] };
 const fallbackOrderDefaults: OrderForm["defaults"] = { mode: "managed", keyType: "RSA", keySize: 3072 };
 
-function defaultOrderKeySize(form: OrderForm | undefined, keyType: keyof OrderForm["keyOptions"]) {
+function orderKeyOptions(form: OrderForm | undefined, accountId: string) {
+  return form?.accounts.find((account) => String(account.id) === accountId)?.keyOptions ?? form?.keyOptions ?? fallbackKeyOptions;
+}
+
+function defaultOrderKeySize(form: OrderForm | undefined, accountId: string, keyType: keyof OrderForm["keyOptions"]) {
   const defaults = form?.defaults ?? fallbackOrderDefaults;
-  const options = (form?.keyOptions ?? fallbackKeyOptions)[keyType];
-  return String(keyType === defaults.keyType && options.includes(defaults.keySize) ? defaults.keySize : options[0] ?? "");
+  const options = orderKeyOptions(form, accountId)[keyType];
+  const preferred = keyType === defaults.keyType ? defaults.keySize : 384;
+  if (!options.length) return "";
+  return String(options.includes(preferred) ? preferred : Math.max(...options));
 }
 type OrderAction = {
   id: number;
@@ -829,7 +835,7 @@ function OrderEditor({
     setMode(defaults.mode);
     setAccountId(String(form?.accounts[0]?.id ?? ""));
     setKeyType(defaults.keyType);
-    setKeySize(defaultOrderKeySize(form, defaults.keyType));
+    setKeySize(defaultOrderKeySize(form, String(form?.accounts[0]?.id ?? ""), defaults.keyType));
     setDomains("");
     setCertificate("");
     setPrivateKey("");
@@ -844,7 +850,8 @@ function OrderEditor({
     setCertificate(detail.data.certificate ?? "");
     setPrivateKey(detail.data.privateKey ?? "");
   }, [detail.data, open]);
-  const sizes = (form?.keyOptions ?? fallbackKeyOptions)[keyType];
+  const keyOptions = orderKeyOptions(form, accountId);
+  const sizes = keyOptions[keyType];
   const validKeySize = sizes.includes(Number(keySize));
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -911,7 +918,16 @@ function OrderEditor({
                           label: account.label,
                         }))}
                         value={accountId || null}
-                        onValueChange={(value) => setAccountId(value ?? "")}
+                        onValueChange={(value) => {
+                          const id = value ?? "";
+                          const options = orderKeyOptions(form, id);
+                          const type = options[keyType].length ? keyType : "RSA";
+                          setAccountId(id);
+                          setKeyType(type);
+                          if (!options[type].includes(Number(keySize)) || keySize === defaultOrderKeySize(form, accountId, keyType)) {
+                            setKeySize(defaultOrderKeySize(form, id, type));
+                          }
+                        }}
                       >
                         <SelectTrigger className="w-full">
                           <SelectValue />
@@ -942,7 +958,7 @@ function OrderEditor({
                           onValueChange={(value) => {
                             const next = value === "ECC" ? "ECC" : "RSA";
                             setKeyType(next);
-                            setKeySize(defaultOrderKeySize(form, next));
+                            setKeySize(defaultOrderKeySize(form, accountId, next));
                           }}
                         >
                           <SelectTrigger className="w-full">
@@ -951,7 +967,7 @@ function OrderEditor({
                           <SelectContent>
                             <SelectGroup>
                               <SelectItem value="RSA">RSA</SelectItem>
-                              <SelectItem value="ECC">ECC</SelectItem>
+                              <SelectItem value="ECC" disabled={!keyOptions.ECC.length}>ECC</SelectItem>
                             </SelectGroup>
                           </SelectContent>
                         </Select>
@@ -959,12 +975,13 @@ function OrderEditor({
                       <Field data-invalid={!validKeySize || undefined}>
                         <FieldLabel htmlFor="order-key-size">密钥长度</FieldLabel>
                         <Select
+                          key={`${accountId}:${keyType}`}
                           items={sizes.map((size) => ({
                             value: String(size),
                             label: String(size),
                           }))}
                           value={validKeySize ? keySize : null}
-                          onValueChange={(value) => setKeySize(value ?? "")}
+                          onValueChange={(value) => { if (value !== null) setKeySize(value); }}
                         >
                           <SelectTrigger id="order-key-size" aria-invalid={!validKeySize || undefined} className="w-full">
                             <SelectValue placeholder="选择密钥长度" />
