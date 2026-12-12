@@ -17,7 +17,9 @@ import {
   ScrollTextIcon,
   SettingsIcon,
   ShieldCheckIcon,
-  SnowflakeIcon,
+  RouteIcon,
+  BoxesIcon,
+  WaypointsIcon,
   SunIcon,
   TagsIcon,
   UserRoundIcon,
@@ -82,8 +84,10 @@ const titleMap: Array<[RegExp, string]> = [
   [/^\/certificate-deployments/, "证书部署"],
   [/^\/certificate-cnames/, "DCV托管校验"],
   [/^\/certificate-settings/, "证书设置"],
-  [/^\/cloudflare/, "CloudFlare"],
-  [/^\/axisnow(?:\/|$)/, "AxisNow调度"],
+  [/^\/cloudflare\/tunnels/, "Tunnel"],
+  [/^\/cloudflare/, "自定义主机名"],
+  [/^\/axisnow\/resources/, "资源管理"],
+  [/^\/axisnow(?:\/|$)/, "路由调度"],
   [/^\/users/, "用户管理"],
   [/^\/logs/, "操作日志"],
   [/^\/system/, "系统设置"],
@@ -207,20 +211,17 @@ function AppShellContent() {
       ],
     },
     {
-      label: "第三方高级功能",
+      label: "AxisNow",
       items: [
-        {
-          to: "/cloudflare",
-          label: "CloudFlare",
-          icon: CloudIcon,
-          enabled: capabilities.domains && capabilities.domainAccounts,
-        },
-        {
-          to: "/axisnow",
-          label: "AxisNow调度",
-          icon: SnowflakeIcon,
-          enabled: capabilities.axisNow,
-        },
+        { to: "/axisnow", label: "路由调度", icon: RouteIcon, enabled: capabilities.axisNow, exact: true },
+        { to: "/axisnow/resources", label: "资源管理", icon: BoxesIcon, enabled: capabilities.axisNow },
+      ],
+    },
+    {
+      label: "CloudFlare",
+      items: [
+        { to: "/cloudflare", label: "自定义主机名", icon: CloudIcon, enabled: capabilities.domains && capabilities.domainAccounts, exact: true },
+        { to: "/cloudflare/tunnels", label: "Tunnel", icon: WaypointsIcon, enabled: capabilities.domainAccounts },
       ],
     },
     {
@@ -394,11 +395,11 @@ function AppShellContent() {
         </SidebarFooter>
         <SidebarRail />
       </Sidebar>
-      <SidebarInset className="md:!m-0 md:!rounded-none md:!shadow-none">
+      <SidebarInset className="min-w-0 md:!m-0 md:!rounded-none md:!shadow-none">
         <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b bg-background/90 px-4 backdrop-blur md:px-6">
           <SidebarTrigger className="-ml-1" />
           <Separator orientation="vertical" className="my-auto h-4" />
-          <span className="text-sm font-medium">
+          <span className="min-w-0 truncate text-sm font-medium">
             {currentTitle(location.pathname, location.search)}
           </span>
           <Button
@@ -415,8 +416,8 @@ function AppShellContent() {
             {resolvedTheme === "dark" ? <SunIcon /> : <MoonIcon />}
           </Button>
         </header>
-        <main className="flex-1 bg-muted/20 px-4 py-6 md:px-6 md:py-8">
-          <div className="mx-auto w-full max-w-[1500px]">
+        <main className="min-w-0 flex-1 bg-muted/20 px-4 py-6 md:px-6 md:py-8">
+          <div className="@container/page mx-auto w-full max-w-[1500px]">
             <Outlet />
           </div>
         </main>

@@ -1,3 +1,5 @@
+import { Link, useSearchParams } from 'react-router-dom'
+import { AxisNowResourcePicker } from '@/components/axisnow-resource-picker'
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { MoreHorizontalIcon, PencilIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon, XIcon } from 'lucide-react'
@@ -13,7 +15,6 @@ import { QueryError } from '@/components/query-error'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field'
@@ -28,12 +29,15 @@ export function AxisNowEipsPage() {
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [queryText, setQueryText] = useState('')
-  const [accountId, setAccountId] = useState('')
+  const [params, setParams] = useSearchParams()
+  const accountId = params.get('accountId') ?? ''
+  const tagUuid = params.get('tagUuid') ?? undefined
+  const selectAccount = (value: string) => setParams(value ? { tab: 'eips', accountId: value } : { tab: 'eips' })
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const accounts = useQuery({ queryKey: ['axisnow-accounts'], queryFn: async () => (await apiGet<DataResponse<AxisNowAccount[]>>('/api/web/v1/axisnow/accounts')).data })
   const eips = useQuery({
-    queryKey: ['axisnow-eips', page, queryText, accountId],
-    queryFn: () => apiGet<PageResponse<AxisNowEip>>('/api/web/v1/axisnow/eips', { page, pageSize: 20, q: queryText, accountId: accountId || undefined, sort: 'updated_at', order: 'desc' }),
+    queryKey: ['axisnow-eips', page, queryText, accountId, tagUuid],
+    queryFn: () => apiGet<PageResponse<AxisNowEip>>('/api/web/v1/axisnow/eips', { page, pageSize: 20, q: queryText, tagUuid, accountId: accountId || undefined, sort: 'updated_at', order: 'desc' }),
   })
   const selectedRows = (eips.data?.data ?? []).filter((eip) => selected.has(rowKey(eip)) && eip.canManage)
   const remove = useApiMutation<AxisNowEip[], DataResponse<OperationResult>>({
@@ -44,7 +48,7 @@ export function AxisNowEipsPage() {
       return { code: 'OK', data: { message: 'EIP 已删除' } }
     },
     successMessage: (_, rows) => rows.length > 1 ? `已删除 ${rows.length} 个 EIP` : 'EIP 已删除',
-    invalidate: [['axisnow-eips'], ['axisnow-options']],
+    invalidate: [['axisnow-eips'], ['axisnow-options'], ['axisnow-tags'], ['axisnow-rules']],
     onSuccess: () => setSelected(new Set()),
   })
   const columns: DataColumn<AxisNowEip>[] = [
@@ -73,26 +77,25 @@ export function AxisNowEipsPage() {
       ) : <Badge variant="outline">只读</Badge>,
     },
   ]
-  const reset = () => {
-    setSearch('')
-    setQueryText('')
-    setAccountId('')
-    setPage(1)
-    setSelected(new Set())
-    void eips.refetch()
-  }
-
   return (
     <div className="flex flex-col gap-6">
       <Card><CardContent className="flex flex-col gap-4">
-        <form className="grid gap-2 lg:grid-cols-[minmax(16rem,1fr)_14rem_auto_auto_auto_auto]" onSubmit={(event) => { event.preventDefault(); setPage(1); setSelected(new Set()); setQueryText(search.trim()) }}>
-          <div className="relative"><SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索 EIP、标签、提供商或平台账户" /></div>
-          <Select items={[{ value: 'all', label: '全部平台账户' }, ...(accounts.data ?? []).map((account) => ({ value: String(account.id), label: account.name }))]} value={accountId || 'all'} onValueChange={(value) => { setAccountId(value === 'all' ? '' : value ?? ''); setPage(1); setSelected(new Set()) }}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="all">全部平台账户</SelectItem>{(accounts.data ?? []).map((account) => <SelectItem key={account.id} value={String(account.id)}>{account.name}</SelectItem>)}</SelectGroup></SelectContent></Select>
+        <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); setPage(1); setSelected(new Set()); setQueryText(search.trim()) }}>
+          <div className="relative min-w-0 basis-full grow sm:basis-56"><SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索 EIP、标签、提供商或平台账户" /></div>
+          <Select items={[{ value: 'all', label: '全部平台账户' }, ...(accounts.data ?? []).map((account) => ({ value: String(account.id), label: account.name }))]} value={accountId || 'all'} onValueChange={(value) => { selectAccount(value === 'all' ? '' : value ?? '') }}><SelectTrigger aria-label="平台账户" className="w-full sm:w-48"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="all">全部平台账户</SelectItem>{(accounts.data ?? []).map((account) => <SelectItem key={account.id} value={String(account.id)}>{account.name}</SelectItem>)}</SelectGroup></SelectContent></Select>
           <Button type="submit"><SearchIcon data-icon="inline-start" />搜索</Button>
-          <Button type="button" variant="outline" onClick={reset}><RefreshCwIcon data-icon="inline-start" />刷新</Button>
+          <Button type="button" variant="outline" onClick={() => void eips.refetch()} disabled={eips.isFetching}><RefreshCwIcon data-icon="inline-start" />刷新</Button>
           <EipDialog trigger={<Button type="button"><PlusIcon data-icon="inline-start" />添加</Button>} accounts={accounts.data ?? []} />
           <ConfirmAction trigger={<Button type="button" variant="destructive" disabled={!selectedRows.length}><Trash2Icon data-icon="inline-start" />批量删除</Button>} title="删除所选 EIP？" description={`将删除 ${selectedRows.length} 个可管理的 EIP。`} destructive pending={remove.isPending} onConfirm={() => remove.mutate(selectedRows)} />
         </form>
+        {tagUuid ? (
+          <div className="flex min-w-0 items-center gap-2">
+            <Badge variant="secondary" className="h-auto max-w-full">
+              <span className="truncate">标签：{params.get('tag') || tagUuid}</span>
+              <Button type="button" size="icon-xs" variant="ghost" aria-label="清除标签筛选" onClick={() => selectAccount(accountId)}><XIcon /></Button>
+            </Badge>
+          </div>
+        ) : null}
         {accounts.isError ? <QueryError error={accounts.error} retry={() => void accounts.refetch()} /> : null}
         {eips.isError ? <QueryError error={eips.error} retry={() => void eips.refetch()} /> : eips.isPending ? <LoadingTable /> : <DataTable rows={eips.data.data} columns={columns} rowKey={rowKey} selected={selected} onSelectedChange={setSelected} isRowSelectable={(eip) => eip.canManage} emptyTitle="暂无 EIP" />}
         {eips.data ? <ListPagination meta={eips.data.meta} onPageChange={(next) => { setPage(next); setSelected(new Set()) }} /> : null}
@@ -125,7 +128,7 @@ function EipTagsCell({ eip }: { eip: AxisNowEip }) {
       })
     },
     successMessage: (_, tagUuids) => tagUuids.length < eip.tagUuids.length ? 'EIP 标签已移除' : 'EIP 标签已添加',
-    invalidate: [['axisnow-eips'], ['axisnow-options']],
+    invalidate: [['axisnow-eips'], ['axisnow-options'], ['axisnow-tags'], ['axisnow-rules']],
     onSuccess: () => setOpen(false),
   })
   const assigned = new Set(eip.tagUuids)
@@ -135,15 +138,20 @@ function EipTagsCell({ eip }: { eip: AxisNowEip }) {
     <div className="flex min-w-52 flex-wrap items-center gap-1">
       {eip.tagNames.map((name, index) => {
         const uuid = eip.tagUuids[index]
-        return eip.canManage && uuid ? (
-          <Badge
-            key={uuid}
-            variant="secondary"
-            render={<button type="button" disabled={update.isPending} aria-label={`移除标签 ${name}`} onClick={() => update.mutate(eip.tagUuids.filter((tagUuid) => tagUuid !== uuid))} />}
-          >
-            {name}<XIcon data-icon="inline-end" />
+        return (
+          <Badge key={uuid || name} variant="secondary" className="h-auto max-w-56">
+            {uuid ? (
+              <Link className="truncate hover:underline" title={name}
+                to={{ pathname: '/axisnow/resources', search: new URLSearchParams({ tab: 'eips', accountId: String(eip.accountId), tagUuid: uuid, tag: name }).toString() }}>
+                {name}
+              </Link>
+            ) : name}
+            {eip.canManage && uuid ? (
+              <Button type="button" variant="ghost" size="icon-xs" aria-label={'移除标签 ' + name}
+                disabled={update.isPending} onClick={() => update.mutate(eip.tagUuids.filter((id) => id !== uuid))}><XIcon /></Button>
+            ) : null}
           </Badge>
-        ) : <Badge key={`${name}:${index}`} variant="secondary">{name}</Badge>
+        )
       })}
       {eip.canManage ? (
         <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -182,7 +190,7 @@ function EipDialog({ trigger, accounts, eip }: { trigger: React.ReactElement; ac
   const save = useApiMutation<Record<string, unknown>, DataResponse<OperationResult>>({
     mutationFn: (body) => eip ? apiPut(`/api/web/v1/axisnow/eips/${eip.uuid}`, body) : apiPost('/api/web/v1/axisnow/eips', body),
     successMessage: eip ? 'EIP 已更新' : 'EIP 已添加',
-    invalidate: [['axisnow-eips'], ['axisnow-options']],
+    invalidate: [['axisnow-eips'], ['axisnow-options'], ['axisnow-tags'], ['axisnow-rules']],
   })
 
   useEffect(() => {
@@ -208,14 +216,17 @@ function EipDialog({ trigger, accounts, eip }: { trigger: React.ReactElement; ac
           event.preventDefault()
           save.mutate({ accountId: Number(accountId), targetType, targetUuid, tagUuids: Array.from(tagUuids), ...(eip ? { address } : { addresses }) }, { onSuccess: () => setOpen(false) })
         }}>
-          <DialogHeader><DialogTitle>{eip ? '编辑 EIP' : '新增 EIP'}</DialogTitle><DialogDescription>选择边缘或集群，并通过复选框绑定多个标签。</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{eip ? '编辑 EIP' : '新增 EIP'}</DialogTitle><DialogDescription>选择归属的边缘或集群，可绑定多个标签。</DialogDescription></DialogHeader>
           <div className="py-5"><FieldGroup>
-            <Field><FieldLabel>平台账户</FieldLabel><Select items={accounts.map((account) => ({ value: String(account.id), label: account.name }))} value={accountId || null} disabled={Boolean(eip)} onValueChange={(value) => setAccountId(value ?? '')}><SelectTrigger className="w-full"><SelectValue placeholder="请选择平台账户" /></SelectTrigger><SelectContent><SelectGroup>{accounts.map((account) => <SelectItem key={account.id} value={String(account.id)}>{account.name}</SelectItem>)}</SelectGroup></SelectContent></Select></Field>
+            <Field><FieldLabel>平台账户</FieldLabel><Select items={accounts.map((account) => ({ value: String(account.id), label: account.name }))} value={accountId || null} disabled={Boolean(eip)} onValueChange={(value) => { setAccountId(value ?? ''); setTagUuids(new Set()); setTargetUuid('') }}><SelectTrigger className="w-full"><SelectValue placeholder="请选择平台账户" /></SelectTrigger><SelectContent><SelectGroup>{accounts.map((account) => <SelectItem key={account.id} value={String(account.id)}>{account.name}</SelectItem>)}</SelectGroup></SelectContent></Select></Field>
             <div className="grid gap-4 sm:grid-cols-2"><Field><FieldLabel>归属类型</FieldLabel><Select items={[{ value: 'edge', label: '边缘' }, { value: 'cluster', label: '集群' }]} value={targetType} onValueChange={(value) => { setTargetType((value ?? 'edge') as 'edge' | 'cluster'); setTargetUuid('') }}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="edge">边缘</SelectItem><SelectItem value="cluster">集群</SelectItem></SelectGroup></SelectContent></Select></Field><Field><FieldLabel>{targetType === 'edge' ? '边缘' : '集群'}</FieldLabel><Select items={targets.map((target) => ({ value: target.uuid, label: target.name }))} value={targetUuid || null} onValueChange={(value) => setTargetUuid(value ?? '')}><SelectTrigger className="w-full"><SelectValue placeholder={`请选择${targetType === 'edge' ? '边缘' : '集群'}`} /></SelectTrigger><SelectContent><SelectGroup>{targets.map((target) => <SelectItem key={target.uuid} value={target.uuid}>{target.name}</SelectItem>)}</SelectGroup></SelectContent></Select></Field></div>
-            <Field><FieldTitle>标签</FieldTitle><div className="grid max-h-52 gap-2 overflow-y-auto rounded-lg border p-3 sm:grid-cols-2">{(options.data?.tags ?? []).length ? options.data?.tags.map((tag) => <FieldLabel key={tag.uuid} className="cursor-pointer"><Field orientation="horizontal"><Checkbox checked={tagUuids.has(tag.uuid)} onCheckedChange={(checked) => { const next = new Set(tagUuids); if (checked) next.add(tag.uuid); else next.delete(tag.uuid); setTagUuids(next) }} /><FieldTitle>{tag.name}</FieldTitle></Field></FieldLabel>) : <p className="text-sm text-muted-foreground">当前平台账户没有可用标签</p>}</div><FieldDescription>直接勾选多个标签；不选择则不绑定标签。</FieldDescription></Field>
+            <Field>
+              <FieldTitle>标签</FieldTitle>
+              <AxisNowResourcePicker label="EIP 标签" options={options.data?.tags ?? []} selected={tagUuids} onChange={(values) => setTagUuids(new Set(values))} />
+            </Field>
             {eip ? <Field><FieldLabel htmlFor="axisnow-eip-address">EIP 地址</FieldLabel><Input id="axisnow-eip-address" value={address} onChange={(event) => setAddress(event.target.value)} /></Field> : <Field><FieldLabel htmlFor="axisnow-eip-addresses">EIP 地址</FieldLabel><Textarea id="axisnow-eip-addresses" rows={6} value={addresses} onChange={(event) => setAddresses(event.target.value)} placeholder="每行一个；支持 IP、IP 范围或 CIDR" /><FieldDescription>单次最多展开 1000 个地址。</FieldDescription></Field>}
           </FieldGroup>{options.isError ? <QueryError error={options.error} retry={() => void options.refetch()} /> : null}</div>
-          <DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)}>取消</Button><Button type="submit" disabled={save.isPending || !accountId || !targetUuid || !(eip ? address.trim() : addresses.trim())}>{save.isPending ? <Spinner data-icon="inline-start" /> : null}确认</Button></DialogFooter>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)}>取消</Button><Button type="submit" disabled={save.isPending || !accountId || !targetUuid || !(eip ? address.trim() : addresses.trim())}>{save.isPending ? <Spinner data-icon="inline-start" /> : null}保存</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

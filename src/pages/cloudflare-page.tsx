@@ -12,7 +12,7 @@ import {
   SettingsIcon,
   Trash2Icon,
 } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { Navigate, useParams, useSearchParams } from "react-router-dom";
 
 import { apiDelete, apiGet, apiGetAll, apiPost, apiPut } from "@/api/client";
 import type {
@@ -114,94 +114,42 @@ const hostnameFields = [
 
 export function CloudflarePage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [tab, setTab] = useState(
-    searchParams.get("tab") === "tunnels" ? "tunnels" : "hostnames",
-  );
+  const { section } = useParams();
+  const tunnels = section === "tunnels";
   const domains = useQuery({
     queryKey: ["domains", "cloudflare-options"],
-    queryFn: () =>
-      apiGetAll<DomainSummary>("/api/web/v1/domains", {
-        provider: "cloudflare",
-        sort: "name",
-        order: "asc",
-      }),
+    queryFn: () => apiGetAll<DomainSummary>("/api/web/v1/domains", { provider: "cloudflare", sort: "name", order: "asc" }),
+    enabled: !tunnels && !searchParams.has("tab"),
   });
   const accounts = useQuery({
     queryKey: ["domain-accounts", "cloudflare-options"],
-    queryFn: () =>
-      apiGetAll<DomainAccountSummary>("/api/web/v1/domain-accounts", {
-        sort: "name",
-        order: "asc",
-      }),
+    queryFn: () => apiGetAll<DomainAccountSummary>("/api/web/v1/domain-accounts", { sort: "name", order: "asc" }),
+    enabled: tunnels,
   });
-  const cloudflareAccounts = (accounts.data ?? []).filter(
-    (account) => account.provider.type.toLowerCase() === "cloudflare",
-  );
-  const initialDomain = searchParams.get("domainId") ?? "";
-  const initialAccount = searchParams.get("accountId") ?? "";
-  const [domainId, setDomainId] = useState(initialDomain);
-  const [accountId, setAccountId] = useState(initialAccount);
-  useEffect(() => {
-    if (!domainId && domains.data?.[0]) setDomainId(String(domains.data[0].id));
-  }, [domainId, domains.data]);
-  useEffect(() => {
-    if (!accountId && cloudflareAccounts[0])
-      setAccountId(String(cloudflareAccounts[0].id));
-  }, [accountId, cloudflareAccounts]);
-  const changeTab = (value: string) => {
-    setTab(value);
+  if (searchParams.has("tab")) {
     const next = new URLSearchParams(searchParams);
-    next.set("tab", value);
-    setSearchParams(next, { replace: true });
-  };
-  if (domains.isError || accounts.isError)
-    return (
-      <QueryError
-        error={domains.error ?? accounts.error}
-        retry={() => {
-          void domains.refetch();
-          void accounts.refetch();
-        }}
-      />
-    );
-  if (domains.isPending || accounts.isPending) return <LoadingTable rows={6} />;
+    const pathname = next.get("tab") === "tunnels" ? "/cloudflare/tunnels" : "/cloudflare";
+    next.delete("tab");
+    return <Navigate replace to={{ pathname, search: next.toString() }} />;
+  }
+  if (section && !tunnels) return <Navigate replace to="/cloudflare" />;
+  const current = tunnels ? accounts : domains;
+  if (current.isError) return <QueryError error={current.error} retry={() => void current.refetch()} />;
+  if (current.isPending) return <LoadingTable rows={6} />;
+  const providers = (accounts.data ?? []).filter((item) => item.provider.type.toLowerCase() === "cloudflare");
+  const key = tunnels ? "accountId" : "domainId";
+  const choices = tunnels ? providers : (domains.data ?? []);
+  const requested = searchParams.get(key);
+  const selected = choices.some((item) => String(item.id) === requested) ? requested! : String(choices[0]?.id ?? "");
+  const choose = (value: string) => setSearchParams({ [key]: value });
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow="第三方高级功能"
-        title="CloudFlare"
-        description="管理 SaaS 自定义主机名、验证记录、Fallback Origin 与 Tunnel 路由。"
-      />
-      <Tabs value={tab} onValueChange={changeTab}>
-        <TabsList variant="line">
-          <TabsTrigger value="hostnames">自定义主机名</TabsTrigger>
-          <TabsTrigger value="tunnels">Tunnel</TabsTrigger>
-        </TabsList>
-        <TabsContent value="hostnames">
-          <CustomHostnames
-            domainId={domainId}
-            setDomainId={(value) => {
-              setDomainId(value);
-              const next = new URLSearchParams(searchParams);
-              next.set("domainId", value);
-              setSearchParams(next, { replace: true });
-            }}
-            domains={domains.data}
-          />
-        </TabsContent>
-        <TabsContent value="tunnels">
-          <Tunnels
-            accountId={accountId}
-            setAccountId={(value) => {
-              setAccountId(value);
-              const next = new URLSearchParams(searchParams);
-              next.set("accountId", value);
-              setSearchParams(next, { replace: true });
-            }}
-            accounts={cloudflareAccounts}
-          />
-        </TabsContent>
-      </Tabs>
+    <div className="flex flex-col gap-5">
+      <PageHeader eyebrow="CloudFlare" title={tunnels ? "Tunnel" : "自定义主机名"} />
+      {tunnels ? (
+        <Tunnels key={selected} accountId={selected} setAccountId={choose} accounts={providers} />
+      ) : (
+        <CustomHostnames key={selected} domainId={selected} setDomainId={choose} domains={domains.data ?? []} />
+      )}
     </div>
   );
 }
@@ -494,7 +442,7 @@ function CustomHostnames({
     <div className="flex flex-col gap-4">
       <Card>
         <CardContent className="flex flex-col gap-4">
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(14rem,1fr)_minmax(12rem,1fr)_auto_auto] lg:items-end">
+          <div className="grid min-w-0 gap-2 @min-[30rem]/page:grid-cols-2 @min-[46rem]/page:grid-cols-[minmax(14rem,1fr)_minmax(12rem,1fr)_auto_auto] items-end">
             <Field>
               <FieldLabel>CloudFlare 域名</FieldLabel>
               <Select

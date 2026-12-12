@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test'
 import type { CertificateSettings, ProviderField, WebSession } from '../../src/api/types'
 
 test('actual Huawei deployment dialog supports creation, editing and cancel/reopen with cached data', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
   const writes: Array<{ config: Record<string, unknown> }> = []
   const fields: ProviderField[] = [
     { key: 'product', label: '产品', control: 'select', required: true, disabled: false, sensitive: false, defaultValue: 'cdn', options: [{ value: 'cdn', label: 'CDN' }] },
@@ -67,5 +69,6 @@ test('actual Huawei deployment dialog supports creation, editing and cancel/reop
   await expect(dialog.getByRole('button', { name: '移除 discard.example.com', exact: true })).toHaveCount(0)
   await dialog.getByRole('button', { name: '保存', exact: true }).click()
   await expect(dialog).toHaveCount(0)
+  expect(errors).toEqual([])
   expect(writes[1]?.config).toEqual({ product: 'cdn', domain: 'www.example.com,cdn.example.com' })
 })

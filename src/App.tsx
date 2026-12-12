@@ -69,8 +69,8 @@ export default function App() {
                   <Route path="certificate-deployments" element={<CapabilityRoute capability="certificates"><CertificateDeploymentsPage /></CapabilityRoute>} />
                   <Route path="certificate-cnames" element={<CapabilityRoute capability="certificates"><CertificateCnamesPage /></CapabilityRoute>} />
                   <Route path="certificate-settings" element={<CapabilityRoute capability="certificates"><Navigate to="/system?tab=certificates" replace /></CapabilityRoute>} />
-                  <Route path="cloudflare" element={<CapabilityRoute capability="domainAccounts"><CloudflarePage /></CapabilityRoute>} />
-                  <Route path="axisnow" element={<CapabilityRoute capability="axisNow"><AxisNowPage /></CapabilityRoute>} />
+                  <Route path="cloudflare/:section?" element={<CapabilityRoute capability="domainAccounts"><CloudflarePage /></CapabilityRoute>} />
+                  <Route path="axisnow/:section?" element={<CapabilityRoute capability="axisNow"><AxisNowPage /></CapabilityRoute>} />
                   <Route path="users" element={<CapabilityRoute capability="users"><UsersPage /></CapabilityRoute>} />
                   <Route path="logs" element={<CapabilityRoute capability="logs"><LogsPage /></CapabilityRoute>} />
                   <Route path="system" element={<CapabilityRoute capability="systemSettings"><SystemPage /></CapabilityRoute>} />

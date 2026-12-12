@@ -15,7 +15,7 @@ export function ListPagination({ meta, onPageChange }: { meta: PageMeta; onPageC
     <Fragment>
       <Separator />
       <div className="flex flex-col gap-3 bg-muted/20 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-muted-foreground">
+        <p aria-live="polite" className="text-muted-foreground">
           {meta.total === 0 ? '暂无数据' : `显示 ${first}–${last}，共 ${meta.total} 项`}
         </p>
         <Pagination className="mx-0 w-auto justify-start sm:justify-end">
@@ -25,6 +25,7 @@ export function ListPagination({ meta, onPageChange }: { meta: PageMeta; onPageC
             </PaginationItem>
             <PaginationItem>
               <Button
+                type="button"
                 size="icon-sm"
                 variant="outline"
                 aria-label="上一页"
@@ -36,6 +37,7 @@ export function ListPagination({ meta, onPageChange }: { meta: PageMeta; onPageC
             </PaginationItem>
             <PaginationItem>
               <Button
+                type="button"
                 size="icon-sm"
                 variant="outline"
                 aria-label="下一页"

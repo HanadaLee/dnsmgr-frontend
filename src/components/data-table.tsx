@@ -35,6 +35,8 @@ export function DataTable<T>({
   const keys = rows.filter((row) => isRowSelectable?.(row) ?? true).map(rowKey)
   const allSelected = keys.length > 0 && keys.every((key) => selected?.has(key))
 
+  const partial = !allSelected && keys.some((key) => selected?.has(key))
+
   if (!rows.length) {
     return (
       <Empty className="py-12">
@@ -48,53 +50,53 @@ export function DataTable<T>({
   }
 
   return (
-    <div className="overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            {selectable ? (
-              <TableHead className="w-10">
-                <Checkbox
-                  aria-label="选择当前页全部项目"
-                  checked={allSelected}
-                  onCheckedChange={(checked) => {
-                    const next = new Set(selected)
-                    keys.forEach((key) => checked ? next.add(key) : next.delete(key))
-                    onSelectedChange?.(next)
-                  }}
-                />
-              </TableHead>
-            ) : null}
-            {columns.map((column) => <TableHead key={column.key} className={column.className}>{column.label}</TableHead>)}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => {
-            const key = rowKey(row)
-            const rowSelectable = isRowSelectable?.(row) ?? true
-            return (
-              <TableRow key={key} data-state={selected?.has(key) ? 'selected' : undefined}>
-                {selectable ? (
-                  <TableCell>
-                    <Checkbox
-                      aria-label="选择项目"
-                      checked={selected?.has(key) ?? false}
-                      disabled={!rowSelectable}
-                      onCheckedChange={(checked) => {
-                        const next = new Set(selected)
-                        if (checked) next.add(key)
-                        else next.delete(key)
-                        onSelectedChange?.(next)
-                      }}
-                    />
-                  </TableCell>
-                ) : null}
-                {columns.map((column) => <TableCell key={column.key} className={column.className}>{column.render(row)}</TableCell>)}
-              </TableRow>
-            )
-          })}
-        </TableBody>
-      </Table>
-    </div>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          {selectable ? (
+            <TableHead className="w-10">
+              <Checkbox
+                aria-label="选择当前页全部项目"
+                disabled={!keys.length}
+                indeterminate={partial}
+                checked={allSelected}
+                onCheckedChange={(checked) => {
+                  const next = new Set(selected)
+                  keys.forEach((key) => checked ? next.add(key) : next.delete(key))
+                  onSelectedChange?.(next)
+                }}
+              />
+            </TableHead>
+          ) : null}
+          {columns.map((column) => <TableHead key={column.key} className={column.className}>{column.label || <span className="sr-only">操作</span>}</TableHead>)}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row) => {
+          const key = rowKey(row)
+          const rowSelectable = isRowSelectable?.(row) ?? true
+          return (
+            <TableRow key={key} data-state={selected?.has(key) ? 'selected' : undefined}>
+              {selectable ? (
+                <TableCell>
+                  <Checkbox
+                    aria-label={`选择项目 ${key}`}
+                    checked={selected?.has(key) ?? false}
+                    disabled={!rowSelectable}
+                    onCheckedChange={(checked) => {
+                      const next = new Set(selected)
+                      if (checked) next.add(key)
+                      else next.delete(key)
+                      onSelectedChange?.(next)
+                    }}
+                  />
+                </TableCell>
+              ) : null}
+              {columns.map((column) => <TableCell key={column.key} className={column.className}>{column.render(row)}</TableCell>)}
+            </TableRow>
+          )
+        })}
+      </TableBody>
+    </Table>
   )
 }

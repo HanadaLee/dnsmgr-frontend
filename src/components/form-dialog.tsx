@@ -10,7 +10,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
@@ -53,22 +53,24 @@ export function FieldsEditor({
         const fieldOptions = typeof field.options === 'function' ? field.options(values) : field.options ?? []
         if (kind === 'switch') {
           return (
-            <Field key={field.name} orientation="horizontal">
-              <FieldLabel htmlFor={field.name}>{field.label}</FieldLabel>
+            <Field key={field.name} orientation="horizontal" data-disabled={field.disabled || undefined}>
+              <FieldContent>
+                <FieldLabel htmlFor={field.name}>{field.label}</FieldLabel>
+                {field.description ? <FieldDescription>{field.description}</FieldDescription> : null}
+              </FieldContent>
               <Switch
                 id={field.name}
                 checked={Boolean(values[field.name])}
                 disabled={field.disabled}
                 onCheckedChange={(checked) => onChange({ ...values, [field.name]: checked })}
               />
-              {field.description ? <FieldDescription>{field.description}</FieldDescription> : null}
             </Field>
           )
         }
 
         return (
-          <Field key={field.name}>
-            <FieldLabel htmlFor={field.name}>{field.label}</FieldLabel>
+          <Field key={field.name} data-disabled={field.disabled || undefined}>
+            <FieldLabel htmlFor={field.name}>{field.label}{field.required ? <span aria-hidden="true" className="text-destructive">*</span> : null}</FieldLabel>
             {kind === 'textarea' ? (
               <Textarea
                 id={field.name}
@@ -82,6 +84,7 @@ export function FieldsEditor({
             ) : kind === 'select' ? (
               <Select
                 items={fieldOptions}
+                required={field.required}
                 value={formValue(values[field.name]) || null}
                 disabled={field.disabled}
                 onValueChange={(value) => onChange({ ...values, [field.name]: value ?? '' })}
@@ -146,10 +149,10 @@ export function FormDialog({
   const [values, setValues] = useState<Record<string, unknown>>(initialValues)
 
   return (
-    <Dialog open={open} onOpenChange={(nextOpen) => { if (nextOpen) setValues(initialValues); setOpen(nextOpen) }}>
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (pending && !nextOpen) return; if (nextOpen) setValues(initialValues); setOpen(nextOpen) }}>
       <DialogTrigger render={trigger} />
       <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-xl">
-        <form onSubmit={(event) => { event.preventDefault(); void onSubmit(values, () => setOpen(false)) }}>
+        <form onSubmit={(event) => { event.preventDefault(); if (pending) return; void onSubmit(values, () => setOpen(false)) }}>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : null}

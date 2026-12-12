@@ -310,7 +310,7 @@ export function CertificateDeploymentsPage() {
       <Card>
         <CardContent className="flex flex-col gap-4">
           <form
-            className="grid gap-2 md:grid-cols-2 xl:grid-cols-[9rem_minmax(12rem,1fr)_12rem_12rem_10rem_10rem_11rem_8rem_auto]"
+            className="grid min-w-0 gap-2 @min-[30rem]/page:grid-cols-2 @min-[42rem]/page:grid-cols-3 @min-[92rem]/page:grid-cols-[8rem_minmax(12rem,1fr)_minmax(8rem,1fr)_minmax(8rem,1fr)_9rem_9rem_10rem_7rem_auto]"
             onSubmit={(event) => {
               event.preventDefault();
               setPage(1);

@@ -231,6 +231,13 @@ export function CertificateSettingsPanel() {
           </CardHeader>
           <CardContent>
             <FieldGroup>
+              {values.useAri !== undefined && (
+                <Field>
+                  <FieldLabel htmlFor="use-ari">使用 ARI 续期窗口</FieldLabel>
+                  <Switch id="use-ari" checked={values.useAri} onCheckedChange={(checked) => setValues(current => current ? { ...current, useAri: checked } : current)} />
+                  <FieldDescription>开启时优先使用 CA 建议的续期窗口；无有效窗口时按提前续签天数续期。</FieldDescription>
+                </Field>
+              )}
               <Field>
                 <FieldLabel htmlFor="renew-days">提前续签天数</FieldLabel>
                 <Input

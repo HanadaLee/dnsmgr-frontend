@@ -37,7 +37,7 @@ export function LogsPage() {
       <PageHeader eyebrow="Administration" title="操作日志" description="审计管理员与用户执行的域名、记录和系统操作。" />
       <Card>
         <CardContent className="flex flex-col gap-4">
-          <form className={canFilterByUser ? 'grid gap-2 md:grid-cols-[1fr_1fr_10rem_auto]' : 'grid gap-2 md:grid-cols-[1fr_1fr_auto]'} onSubmit={(event) => {
+          <form className={canFilterByUser ? 'grid gap-2 @min-[30rem]/page:grid-cols-2 @min-[48rem]/page:grid-cols-[1fr_1fr_10rem_auto]' : 'grid gap-2 @min-[36rem]/page:grid-cols-[1fr_1fr_auto]'} onSubmit={(event) => {
             event.preventDefault()
             const nextFilters = { ...form, userId: canFilterByUser ? form.userId : '' }
             if (page === 1 && nextFilters.q === filters.q && nextFilters.domain === filters.domain && nextFilters.userId === filters.userId) {

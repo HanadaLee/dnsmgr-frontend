@@ -74,7 +74,7 @@ export function DomainAccountsPage() {
           <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={`管理 ${domainAccountLabel(account)}`} />}><MoreHorizontalIcon /></DropdownMenuTrigger>
           <DropdownMenuContent align="end"><DropdownMenuGroup>
             <DropdownMenuItem render={<Link to={`/domains?accountId=${account.id}`} />}><Globe2Icon />查看域名</DropdownMenuItem>
-            {account.provider.type.toLowerCase() === 'cloudflare' ? <DropdownMenuItem render={<Link to={`/cloudflare?tab=tunnels&accountId=${account.id}`} />}><CloudIcon />管理 Tunnel</DropdownMenuItem> : null}
+            {account.provider.type.toLowerCase() === 'cloudflare' ? <DropdownMenuItem render={<Link to={`/cloudflare/tunnels?accountId=${account.id}`} />}><CloudIcon />管理 Tunnel</DropdownMenuItem> : null}
             <AccountDialog trigger={<DropdownMenuItem closeOnClick={false}><PencilIcon />编辑</DropdownMenuItem>} account={account} providers={providers.data ?? []} />
             <ConfirmAction
               trigger={<DropdownMenuItem variant="destructive" closeOnClick={false}><Trash2Icon />删除</DropdownMenuItem>}
@@ -89,7 +89,7 @@ export function DomainAccountsPage() {
   return (
     <Card>
       <CardContent className="flex flex-col gap-4">
-        <form className="grid gap-2 md:grid-cols-[minmax(14rem,1fr)_12rem_8rem_auto]" onSubmit={(event) => { event.preventDefault(); setPage(1); setQueryText(search.trim()) }}>
+        <form className="grid min-w-0 gap-2 @min-[30rem]/page:grid-cols-2 @min-[46rem]/page:grid-cols-[minmax(14rem,1fr)_12rem_8rem_auto]" onSubmit={(event) => { event.preventDefault(); setPage(1); setQueryText(search.trim()) }}>
           <div className="relative flex-1"><SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索账户标识或备注" /></div>
           <Select items={[{ value: 'id', label: '按添加顺序' }, { value: 'provider', label: '按服务商' }, { value: 'name', label: '按账户标识' }, { value: 'remark', label: '按备注' }, { value: 'addedAt', label: '按添加时间' }]} value={sort} onValueChange={(value) => { setSort(value ?? 'id'); setPage(1) }}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="id">按添加顺序</SelectItem><SelectItem value="provider">按服务商</SelectItem><SelectItem value="name">按账户标识</SelectItem><SelectItem value="remark">按备注</SelectItem><SelectItem value="addedAt">按添加时间</SelectItem></SelectGroup></SelectContent></Select>
           <Select items={[{ value: 'desc', label: '降序' }, { value: 'asc', label: '升序' }]} value={order} onValueChange={(value) => { setOrder(value ?? 'desc'); setPage(1) }}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="desc">降序</SelectItem><SelectItem value="asc">升序</SelectItem></SelectGroup></SelectContent></Select>

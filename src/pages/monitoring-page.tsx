@@ -457,7 +457,7 @@ export function MonitoringPage() {
           <Card>
             <CardContent className="flex flex-col gap-4">
               <form
-                className="grid gap-2 md:grid-cols-2 xl:grid-cols-[10rem_minmax(14rem,1fr)_9rem_11rem_8rem_auto]"
+                className="grid min-w-0 gap-2 @min-[30rem]/page:grid-cols-2 @min-[42rem]/page:grid-cols-3 @min-[65rem]/page:grid-cols-[10rem_minmax(14rem,1fr)_9rem_11rem_8rem_auto]"
                 onSubmit={(event) => {
                   event.preventDefault();
                   setPage(1);

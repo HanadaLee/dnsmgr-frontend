@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { MoreHorizontalIcon, PencilIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from 'lucide-react'
@@ -31,10 +32,10 @@ export function AxisNowTagsPage() {
   const remove = useApiMutation<AxisNowTag, DataResponse<OperationResult>>({
     mutationFn: (tag) => apiDelete(`/api/web/v1/axisnow/accounts/${tag.accountId}/tags/${tag.uuid}`),
     successMessage: '标签已删除',
-    invalidate: [['axisnow-tags'], ['axisnow-options'], ['axisnow-eips']],
+    invalidate: [['axisnow-tags'], ['axisnow-options'], ['axisnow-eips'], ['axisnow-rules']],
   })
   const columns: DataColumn<AxisNowTag>[] = [
-    { key: 'name', label: '名称', render: (tag) => <div className="min-w-48"><p className="font-medium">{tag.name}</p><p className="text-xs text-muted-foreground">关联 {tag.boundCount} 个 EIP</p></div> },
+    { key: 'name', label: '名称', render: (tag) => <div className="min-w-48"><Link className="font-medium text-primary hover:underline" to={{ pathname: '/axisnow/resources', search: new URLSearchParams({ tab: 'eips', accountId: String(tag.accountId), tagUuid: tag.uuid, tag: tag.name }).toString() }}>{tag.name}</Link></div> },
     { key: 'account', label: '平台账户', render: (tag) => tag.accountName },
     { key: 'bound', label: '已绑定', render: (tag) => tag.boundCount },
     { key: 'reference', label: '被规则引用', render: (tag) => tag.referencedCount },
@@ -52,22 +53,18 @@ export function AxisNowTagsPage() {
       ),
     },
   ]
-  const reset = () => {
-    setSearch('')
-    setQueryText('')
-    setAccountId('')
-    setPage(1)
+  const refresh = () => {
     void tags.refetch()
   }
 
   return (
     <div className="flex flex-col gap-6">
       <Card><CardContent className="flex flex-col gap-4">
-        <form className="grid gap-2 lg:grid-cols-[minmax(16rem,1fr)_14rem_auto_auto_auto]" onSubmit={(event) => { event.preventDefault(); setPage(1); setQueryText(search.trim()) }}>
+        <form className="grid min-w-0 gap-2 @min-[32rem]/page:grid-cols-3 @min-[32rem]/page:[&>:first-child]:col-span-2 @min-[51rem]/page:[&>:first-child]:col-auto @min-[51rem]/page:grid-cols-[minmax(16rem,1fr)_14rem_auto_auto_auto]" onSubmit={(event) => { event.preventDefault(); setPage(1); setQueryText(search.trim()) }}>
           <div className="relative"><SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索标签、说明或平台账户" /></div>
           <Select items={[{ value: 'all', label: '全部平台账户' }, ...(accounts.data ?? []).map((account) => ({ value: String(account.id), label: account.name }))]} value={accountId || 'all'} onValueChange={(value) => { setAccountId(value === 'all' ? '' : value ?? ''); setPage(1) }}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="all">全部平台账户</SelectItem>{(accounts.data ?? []).map((account) => <SelectItem key={account.id} value={String(account.id)}>{account.name}</SelectItem>)}</SelectGroup></SelectContent></Select>
           <Button type="submit"><SearchIcon data-icon="inline-start" />搜索</Button>
-          <Button type="button" variant="outline" onClick={reset}><RefreshCwIcon data-icon="inline-start" />刷新</Button>
+          <Button type="button" variant="outline" onClick={refresh} disabled={tags.isFetching}><RefreshCwIcon data-icon="inline-start" />刷新</Button>
           <TagDialog trigger={<Button type="button"><PlusIcon data-icon="inline-start" />添加</Button>} accounts={accounts.data ?? []} />
         </form>
         {accounts.isError ? <QueryError error={accounts.error} retry={() => void accounts.refetch()} /> : null}
@@ -112,13 +109,13 @@ function TagDialog({ trigger, accounts, tag }: { trigger: React.ReactElement; ac
       <DialogTrigger render={trigger} />
       <DialogContent>
         <form onSubmit={(event) => { event.preventDefault(); save.mutate({ accountId: Number(accountId), name, description: description || null }, { onSuccess: () => setOpen(false) }) }}>
-          <DialogHeader><DialogTitle>{tag ? '编辑标签' : '新增标签'}</DialogTitle><DialogDescription>标签用于批量组织 EIP 并被 DNS 路由规则引用。</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{tag ? '编辑标签' : '新增标签'}</DialogTitle><DialogDescription>可在路由调度中按标签选择 EIP。</DialogDescription></DialogHeader>
           <div className="py-5"><FieldGroup>
             <Field><FieldLabel>平台账户</FieldLabel><Select items={accounts.map((account) => ({ value: String(account.id), label: account.name }))} value={accountId || null} disabled={Boolean(tag)} onValueChange={(value) => setAccountId(value ?? '')}><SelectTrigger className="w-full"><SelectValue placeholder="请选择平台账户" /></SelectTrigger><SelectContent><SelectGroup>{accounts.map((account) => <SelectItem key={account.id} value={String(account.id)}>{account.name}</SelectItem>)}</SelectGroup></SelectContent></Select></Field>
             <Field><FieldLabel htmlFor="axisnow-tag-name">标签名称</FieldLabel><Input id="axisnow-tag-name" value={name} maxLength={50} required onChange={(event) => setName(event.target.value)} /></Field>
             <Field><FieldLabel htmlFor="axisnow-tag-description">说明</FieldLabel><Textarea id="axisnow-tag-description" value={description} maxLength={255} onChange={(event) => setDescription(event.target.value)} /></Field>
           </FieldGroup>{detail.isError ? <QueryError error={detail.error} retry={() => void detail.refetch()} /> : null}</div>
-          <DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)}>取消</Button><Button type="submit" disabled={save.isPending || !accountId || !name.trim()}>{save.isPending ? <Spinner data-icon="inline-start" /> : null}确认</Button></DialogFooter>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)}>取消</Button><Button type="submit" disabled={save.isPending || (Boolean(tag) && !detail.data) || !accountId || !name.trim()}>{save.isPending ? <Spinner data-icon="inline-start" /> : null}保存</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

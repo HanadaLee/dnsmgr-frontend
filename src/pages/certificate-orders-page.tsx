@@ -368,7 +368,7 @@ export function CertificateOrdersPage() {
       <Card>
         <CardContent className="flex flex-col gap-4">
           <form
-            className="grid gap-2 md:grid-cols-2 xl:grid-cols-[9rem_minmax(13rem,1fr)_12rem_10rem_11rem_11rem_8rem_auto]"
+            className="grid min-w-0 gap-2 @min-[30rem]/page:grid-cols-2 @min-[50rem]/page:grid-cols-4 @min-[86rem]/page:grid-cols-[9rem_minmax(13rem,1fr)_12rem_10rem_11rem_11rem_8rem_auto]"
             onSubmit={(event) => {
               event.preventDefault();
               setPage(1);

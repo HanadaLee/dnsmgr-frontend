@@ -354,6 +354,7 @@ export type CertificateDcvDelegationTemplate = {
   targetRecordNameTemplate: string
 }
 export type CertificateSettings = {
+  useAri?: boolean
   renewBeforeDays: number
   deploymentWindow: { startHour: number; endHour: number }
   notifications: { email: CertificateNotificationMode; wechat: CertificateNotificationMode; telegram: CertificateNotificationMode; qqbot: CertificateNotificationMode; robotWebhook: CertificateNotificationMode; customWebhook: CertificateNotificationMode }
@@ -473,13 +474,7 @@ export type AxisNowRuleAutomation = {
   tideStart: string
   tideEnd: string
   tidePool?: Record<string, unknown>
-  failoverEnabled: boolean
-  failoverPool?: Record<string, unknown>
-  failureThreshold: number
-  checkIntervalMinutes: number
   activePool: string
-  failoverState: string
-  failCount: number
   lastCheckAt: number
   lastHealthState: string
   lastSwitchAt: number
@@ -521,11 +516,7 @@ export type AxisNowRule = {
   automation?: {
     configured: boolean
     tideEnabled?: boolean
-    failoverEnabled?: boolean
     activePool?: string
-    failoverState?: string
-    failCount?: number
-    failureThreshold?: number
     lastHealthState?: string
     lastSwitchAt?: number
     lastError?: string

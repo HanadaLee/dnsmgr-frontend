@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRightIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, RefreshCwIcon, RouteIcon, SearchIcon, Trash2Icon } from 'lucide-react'
+import { MoreHorizontalIcon, PencilIcon, PlusIcon, RefreshCwIcon, RouteIcon, SearchIcon, Trash2Icon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { apiDelete, apiGet, apiPost, apiPut } from '@/api/client'
@@ -46,7 +46,7 @@ export function AxisNowDomainsPage() {
   })
   const remove = useApiMutation<AxisNowDomain, DataResponse<OperationResult>>({
     mutationFn: (domain) => apiDelete(`/api/web/v1/axisnow/accounts/${domain.accountId}/domains/${domain.uuid}`),
-    successMessage: 'DNS 路由域名已删除',
+    successMessage: '调度域名已删除',
     invalidate: [['axisnow-domains']],
   })
   const columns: DataColumn<AxisNowDomain>[] = [
@@ -55,14 +55,13 @@ export function AxisNowDomainsPage() {
       label: '域名',
       render: (domain) => (
         <div className="min-w-64">
-          <Link className="font-medium text-primary hover:underline" to={`/axisnow?tab=domains&accountId=${domain.accountId}&domainUuid=${domain.uuid}&domain=${encodeURIComponent(domain.domain)}`}>{domain.domain}</Link>
+          <Link className="font-medium text-primary hover:underline" to={`/axisnow?accountId=${domain.accountId}&domainUuid=${domain.uuid}&domain=${encodeURIComponent(domain.domain)}`}>{domain.domain}</Link>
           <p className="text-xs text-muted-foreground">{domain.eipCount} EIP · {domain.ruleCount} 路由规则</p>
         </div>
       ),
     },
     { key: 'account', label: '平台账户', render: (domain) => domain.accountName },
     { key: 'hosting', label: '托管类型', render: (domain) => <Badge variant="outline">{domain.providerSource === 'platform' ? 'AxisNow 托管' : '自托管'}</Badge> },
-    { key: 'type', label: '记录类型', render: (domain) => <code>{domain.recordType}</code> },
     { key: 'provider', label: 'DNS 提供商', render: (domain) => domain.providerType ?? '—' },
     { key: 'time', label: '上次编辑时间', render: (domain) => formatDateTime(domain.updatedAt) },
     {
@@ -74,9 +73,9 @@ export function AxisNowDomainsPage() {
           <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={`管理 ${domain.domain}`} />}><MoreHorizontalIcon /></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuGroup>
-              <DropdownMenuItem render={<Link to={`/axisnow?tab=domains&accountId=${domain.accountId}&domainUuid=${domain.uuid}&domain=${encodeURIComponent(domain.domain)}`} />}><RouteIcon />路由规则</DropdownMenuItem>
+              <DropdownMenuItem render={<Link to={`/axisnow?accountId=${domain.accountId}&domainUuid=${domain.uuid}&domain=${encodeURIComponent(domain.domain)}`} />}><RouteIcon />路由规则</DropdownMenuItem>
               <DomainDialog trigger={<DropdownMenuItem closeOnClick={false}><PencilIcon />编辑</DropdownMenuItem>} accounts={accounts.data ?? []} domain={domain} />
-              <ConfirmAction trigger={<DropdownMenuItem variant="destructive" closeOnClick={false}><Trash2Icon />删除</DropdownMenuItem>} title="删除 DNS 路由域名？" description={`${domain.domain} 及其路由规则可能受到影响。`} destructive pending={remove.isPending} onConfirm={() => remove.mutate(domain)} />
+              <ConfirmAction trigger={<DropdownMenuItem variant="destructive" closeOnClick={false}><Trash2Icon />删除</DropdownMenuItem>} title="删除 调度域名？" description={`${domain.domain} 及其路由规则可能受到影响。`} destructive pending={remove.isPending} onConfirm={() => remove.mutate(domain)} />
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -88,11 +87,7 @@ export function AxisNowDomainsPage() {
     setPage(1)
     setQueryText(search.trim())
   }
-  const reset = () => {
-    setSearch('')
-    setQueryText('')
-    setAccountId('')
-    setPage(1)
+  const refresh = () => {
     void domains.refetch()
   }
 
@@ -100,15 +95,15 @@ export function AxisNowDomainsPage() {
     <div className="flex flex-col gap-6">
       <Card>
         <CardContent className="flex flex-col gap-4">
-          <form className="grid gap-2 lg:grid-cols-[minmax(16rem,1fr)_14rem_auto_auto_auto]" onSubmit={(event) => { event.preventDefault(); submitSearch() }}>
+          <form className="grid min-w-0 gap-2 @min-[32rem]/page:grid-cols-3 @min-[32rem]/page:[&>:first-child]:col-span-2 @min-[51rem]/page:[&>:first-child]:col-auto @min-[51rem]/page:grid-cols-[minmax(16rem,1fr)_14rem_auto_auto_auto]" onSubmit={(event) => { event.preventDefault(); submitSearch() }}>
             <div className="relative"><SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索域名、名称或平台账户" /></div>
             <Select items={[{ value: 'all', label: '全部平台账户' }, ...(accounts.data ?? []).map((account) => ({ value: String(account.id), label: account.name }))]} value={accountId || 'all'} onValueChange={(value) => { setAccountId(value === 'all' ? '' : value ?? ''); setPage(1) }}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectGroup><SelectItem value="all">全部平台账户</SelectItem>{(accounts.data ?? []).map((account) => <SelectItem key={account.id} value={String(account.id)}>{account.name}</SelectItem>)}</SelectGroup></SelectContent></Select>
             <Button type="submit"><SearchIcon data-icon="inline-start" />搜索</Button>
-            <Button type="button" variant="outline" onClick={reset}><RefreshCwIcon data-icon="inline-start" />刷新</Button>
+            <Button type="button" variant="outline" onClick={refresh} disabled={domains.isFetching}><RefreshCwIcon data-icon="inline-start" />刷新</Button>
             <DomainDialog trigger={<Button type="button"><PlusIcon data-icon="inline-start" />添加</Button>} accounts={accounts.data ?? []} />
           </form>
           {accounts.isError ? <QueryError error={accounts.error} retry={() => void accounts.refetch()} /> : null}
-          {domains.isError ? <QueryError error={domains.error} retry={() => void domains.refetch()} /> : domains.isPending ? <LoadingTable /> : <DataTable rows={domains.data.data} columns={columns} rowKey={(domain) => `${domain.accountId}:${domain.uuid}`} emptyTitle="暂无 DNS 路由域名" emptyDescription="添加 AxisNow 平台账户后即可创建调度域名。" />}
+          {domains.isError ? <QueryError error={domains.error} retry={() => void domains.refetch()} /> : domains.isPending ? <LoadingTable /> : <DataTable rows={domains.data.data} columns={columns} rowKey={(domain) => `${domain.accountId}:${domain.uuid}`} emptyTitle="暂无 调度域名" emptyDescription="添加 AxisNow 平台账户后即可创建调度域名。" />}
           {domains.data ? <ListPagination meta={domains.data.meta} onPageChange={setPage} /> : null}
         </CardContent>
       </Card>
@@ -136,7 +131,7 @@ function DomainDialog({ trigger, accounts, domain }: { trigger: React.ReactEleme
   })
   const save = useApiMutation<Record<string, unknown>, DataResponse<OperationResult>>({
     mutationFn: (body) => domain ? apiPut(`/api/web/v1/axisnow/domains/${domain.uuid}`, body) : apiPost('/api/web/v1/axisnow/domains', body),
-    successMessage: domain ? 'DNS 路由域名已更新' : 'DNS 路由域名已添加',
+    successMessage: domain ? '调度域名已更新' : '调度域名已添加',
     invalidate: [['axisnow-domains']],
   })
   const systemZones = useMemo(() => (options.data?.systemProviders ?? []).flatMap((provider) => provider.zones.map((zone) => ({ ...zone, provider }))), [options.data])
@@ -199,7 +194,7 @@ function DomainDialog({ trigger, accounts, domain }: { trigger: React.ReactEleme
           const body = { accountId: Number(accountId), providerSource, dnsProviderUuid: providerUuid, dnsZoneUuid: providerSource === 'platform' ? zoneUuid : null, recordType, name: name || null, description: description || null, shareDefault, exposeEips }
           save.mutate(domain ? body : { ...body, domain: completeDomain }, { onSuccess: () => setOpen(false) })
         }}>
-          <DialogHeader><DialogTitle>{domain ? '编辑 DNS 路由域名' : '新增 DNS 路由域名'}</DialogTitle><DialogDescription>AxisNow 托管域名使用锁定后缀；自托管域名由已接入的 DNS 提供商解析。</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{domain ? '编辑 调度域名' : '新增 调度域名'}</DialogTitle><DialogDescription>AxisNow 托管域名使用锁定后缀；自托管域名由已接入的 DNS 提供商解析。</DialogDescription></DialogHeader>
           <div className="py-5">
             <FieldGroup>
               <Field><FieldLabel>平台账户</FieldLabel><Select items={accounts.map((account) => ({ value: String(account.id), label: account.name }))} value={accountId || null} disabled={Boolean(domain)} onValueChange={(value) => setAccountId(value ?? '')}><SelectTrigger className="w-full"><SelectValue placeholder="请选择平台账户" /></SelectTrigger><SelectContent><SelectGroup>{accounts.map((account) => <SelectItem key={account.id} value={String(account.id)}>{account.name}</SelectItem>)}</SelectGroup></SelectContent></Select></Field>
@@ -212,7 +207,7 @@ function DomainDialog({ trigger, accounts, domain }: { trigger: React.ReactEleme
             </FieldGroup>
             {options.isError ? <QueryError error={options.error} retry={() => void options.refetch()} /> : null}
           </div>
-          <DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)}>取消</Button><Button type="submit" disabled={save.isPending || !canSubmit}>{save.isPending ? <Spinner data-icon="inline-start" /> : <ArrowRightIcon data-icon="inline-start" />}确认</Button></DialogFooter>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setOpen(false)}>取消</Button><Button type="submit" disabled={save.isPending || !canSubmit}>{save.isPending ? <Spinner data-icon="inline-start" /> : null}保存</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
